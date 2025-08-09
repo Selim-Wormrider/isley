@@ -1,4 +1,3 @@
-version: '3.8'
 services:
   mycotrak:
     image: dwot/isley:latest
@@ -12,7 +11,8 @@ services:
       - ISLEY_DB_USER=mycotrak
       - ISLEY_DB_PASSWORD=supersecret
       - ISLEY_DB_NAME=mycotrakdb
-    depends_on: [postgres]
+    depends_on:
+      - postgres
     volumes:
       - mycotrak-uploads:/app/uploads
     restart: unless-stopped
@@ -26,6 +26,23 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     restart: unless-stopped
+
+  db-migrator:
+    image: postgres:16
+    container_name: mycotrak-db-migrator
+    depends_on:
+      - postgres
+    environment:
+      - ISLEY_DB_HOST=postgres
+      - ISLEY_DB_PORT=5432
+      - ISLEY_DB_USER=mycotrak
+      - ISLEY_DB_PASSWORD=supersecret
+      - ISLEY_DB_NAME=mycotrakdb
+    volumes:
+      - ./migrations:/migrations:ro
+      - ./scripts/migrate.sh:/migrate.sh:ro
+    entrypoint: ["/bin/bash","/migrate.sh"]
+    restart: "no"
 
 volumes:
   postgres-data:
