@@ -1,0 +1,82 @@
+services:
+  proxy:
+    image: nginx:alpine
+    container_name: mycotrak-proxy
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/static:/usr/share/nginx/html:ro
+    depends_on:
+      - mycotrak
+    restart: unless-stopped
+
+  mycotrak:
+    build: .
+    container_name: mycotrak
+    environment:
+      - ISLEY_PORT=8080
+      - ISLEY_DB_DRIVER=postgres
+      - ISLEY_DB_HOST=postgres
+      - ISLEY_DB_PORT=5432
+      - ISLEY_DB_USER=mycotrak
+      - ISLEY_DB_PASSWORD=supersecret
+      - ISLEY_DB_NAME=mycotrakdb
+    depends_on:
+      - postgres
+    volumes:
+      - mycotrak-uploads:/app/uploads
+      # Keep serving your SPA via /uploads path if desired
+      - ./web/recipes:/app/uploads/recipes:ro
+    restart: unless-stopped
+
+  recipes-api:
+    build:
+      context: ./recipes-api
+    container_name: mycotrak-recipes-api
+    environment:
+      - ISLEY_DB_HOST=postgres
+      - ISLEY_DB_PORT=5432
+      - ISLEY_DB_USER=mycotrak
+      - ISLEY_DB_PASSWORD=supersecret
+      - ISLEY_DB_NAME=mycotrakdb
+      - RECIPES_API_PORT=9000
+      - RECIPES_API_ALLOW_ORIGINS=http://localhost:8080
+    ports:
+      - "9000:9000"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    container_name: mycotrak-postgres-1
+    environment:
+      - POSTGRES_DB=mycotrakdb
+      - POSTGRES_USER=mycotrak
+      - POSTGRES_PASSWORD=supersecret
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  db-migrator:
+    image: postgres:16
+    container_name: mycotrak-db-migrator
+    depends_on:
+      - postgres
+    environment:
+      - ISLEY_DB_HOST=postgres
+      - ISLEY_DB_PORT=5432
+      - ISLEY_DB_USER=mycotrak
+      - ISLEY_DB_PASSWORD=supersecret
+      - ISLEY_DB_NAME=mycotrakdb
+    volumes:
+      - ./migrations:/migrations:ro
+      - ./scripts/migrate.sh:/migrate.sh:ro
+    entrypoint: ["/bin/bash", "/migrate.sh"]
+    restart: "no"
+
+volumes:
+  postgres-data:
+  mycotrak-uploads:
+
